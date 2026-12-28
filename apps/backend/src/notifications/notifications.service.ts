@@ -66,8 +66,7 @@ export class NotificationsService {
     let sent = 0;
 
     // 1) Critical upcoming charges (same definition as the dashboard plate). covered=false →
-    //    the balance won't cover it; covered=null → the panel can't see a balance (manual kind /
-    //    no balance API) — honest "go check the cabinet" alert instead of a fake balance claim.
+    //    the balance won't cover it. Missing balances only trigger alerts on prepaid API accounts.
     for (const ub of summary.upcomingBillings) {
       if (ub.severity !== 'critical') continue;
       const unknown = ub.covered === null;

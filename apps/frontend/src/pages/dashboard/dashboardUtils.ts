@@ -41,9 +41,16 @@ export function upcomingState(b: Upcoming): InkState {
   return b.covered ? 'ok' : 'warn';
 }
 
-export function coverageLabel(t: TFunction, covered: boolean | null): string {
-  if (covered == null) return t('dashboard.upcoming.balanceUnknown');
-  return covered ? t('dashboard.upcoming.balanceOk') : t('dashboard.upcoming.insufficientBalance');
+export function isManualCoverage(b: Upcoming): boolean {
+  return b.providerKind === 'manual' && b.covered == null;
+}
+
+export function coverageLabel(t: TFunction, b: Upcoming): string {
+  if (isManualCoverage(b)) return t('dashboard.upcoming.manual');
+  if (b.covered == null) return t('dashboard.upcoming.balanceUnknown');
+  return b.covered
+    ? t('dashboard.upcoming.balanceOk')
+    : t('dashboard.upcoming.insufficientBalance');
 }
 
 export const byDaysUntil = (a: Upcoming, b: Upcoming) => a.daysUntil - b.daysUntil;
@@ -156,9 +163,7 @@ export function buildAttentionGroups(
       provider: providerOf(b),
       service: { uuid: b.serviceUuid, name: b.name },
       // Critical always means "not covered" or "unknown", never a covered charge.
-      note: [coverageLabel(t, b.covered === true ? false : b.covered), balance]
-        .filter(Boolean)
-        .join(' · '),
+      note: [coverageLabel(t, b), balance].filter(Boolean).join(' · '),
       when: dayLabel(t, b.daysUntil),
       amount: formatMoney(b.cost, b.currency),
     };

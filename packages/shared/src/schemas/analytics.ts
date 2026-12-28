@@ -67,9 +67,8 @@ export const byCurrencySchema = z.object({
 });
 
 /**
- * critical = imminent (≤7d) charge that is uncovered — or has unknown coverage on a non-postpaid
- * provider; warning = very soon / underfunded. Consumers tell "insufficient" from "unknown"
- * via `covered`.
+ * Critical charges are due in seven days with insufficient funds or a missing
+ * balance on a prepaid API account. Manual renewals still have date reminders.
  */
 export const billingSeveritySchema = z.enum(['critical', 'warning', 'ok']);
 export type BillingSeverity = z.infer<typeof billingSeveritySchema>;
@@ -106,8 +105,7 @@ export const upcomingBillingSchema = z.object({
   daysUntil: z.number().int().describe('Days until billing (0 = today)'),
   accountBalance: moneySchema.describe('Account balance').nullable(),
   accountBalanceCurrency: currencySchema.describe('Account balance currency').nullable(),
-  // null = the account exposes no balance (manual kind, Hetzner-class connectors) → coverage
-  // unknown; unknown + due ≤7d on a non-postpaid account is still critical.
+  // A null balance on a manual provider implies no automatic coverage check.
   covered: z.boolean().describe('Balance covers charge').nullable(),
   severity: billingSeveritySchema.describe('Billing severity level'),
 });

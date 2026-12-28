@@ -21,6 +21,7 @@ import {
   byDaysUntil,
   coverageLabel,
   dayLabel,
+  isManualCoverage,
   upcomingState,
   withAccount,
 } from './dashboardUtils';
@@ -30,6 +31,7 @@ type Upcoming = AnalyticsSummary['upcomingBillings'][number];
 /** Tone of the coverage word, in step with the dot: critical is a failure, short of that a heads-up. */
 function coverageTone(b: Upcoming): string {
   if (b.severity === 'critical') return 'text-destructive';
+  if (b.severity === 'ok' && isManualCoverage(b)) return 'text-ink-2';
   return b.covered === true ? 'text-ok' : 'text-warn';
 }
 
@@ -56,7 +58,7 @@ export function UpcomingTable({ upcoming }: { upcoming: AnalyticsSummary['upcomi
         </TableHeader>
         <TableBody>
           {rows.map((b) => {
-            const coverage = coverageLabel(t, b.covered);
+            const coverage = coverageLabel(t, b);
             const state = upcomingState(b);
             return (
               <TableRow key={b.serviceUuid} className={cn(state === 'failed' && '*:bg-fail-bg')}>

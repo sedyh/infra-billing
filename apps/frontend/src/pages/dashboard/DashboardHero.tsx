@@ -5,7 +5,13 @@ import { InkGlyph, type InkState } from '@/components/ink/InkGlyph';
 import { Card } from '@/components/ui/card';
 import { formatMoney, formatMoneyRound } from '@/utils/format';
 import { roundMoney, sumMoney } from '@/utils/money';
-import { byDaysUntil, coverageLabel, upcomingState, withAccount } from './dashboardUtils';
+import {
+  byDaysUntil,
+  coverageLabel,
+  isManualCoverage,
+  upcomingState,
+  withAccount,
+} from './dashboardUtils';
 
 const NEXT_CHARGES = 4;
 
@@ -25,6 +31,9 @@ export function DashboardHero({
   const { t } = useTranslation();
   const upcoming = [...(summary?.upcomingBillings ?? [])].sort(byDaysUntil);
   const shown = upcoming.slice(0, NEXT_CHARGES);
+  const clearLabel = upcoming.some(isManualCoverage)
+    ? t('dashboard.hero.noAlerts')
+    : t('dashboard.hero.allCovered');
   const shownCosts = shown.map((b) => roundMoney(b.costBase));
   // Rows show what will actually be charged, in the service's own currency; the total can only
   // add them up in the base currency, so it is marked approximate when a row had to be converted.
@@ -56,7 +65,7 @@ export function DashboardHero({
             <InkGlyph state={attentionState} />
             <span>
               {attentionCount === 0
-                ? t('dashboard.hero.allCovered')
+                ? clearLabel
                 : t('dashboard.hero.needAttention', { count: attentionCount })}
             </span>
           </div>
@@ -106,7 +115,7 @@ export function DashboardHero({
                     <span className="w-14 shrink-0 text-[13px] text-ink-2">
                       {dayjs(b.nextBillingAt).format('DD MMM')}
                     </span>
-                    <InkGlyph state={upcomingState(b)} label={coverageLabel(t, b.covered)} />
+                    <InkGlyph state={upcomingState(b)} label={coverageLabel(t, b)} />
                     <span className="truncate">{b.name}</span>
                   </div>
                   <span className="shrink-0">{formatMoney(b.cost, b.currency)}</span>

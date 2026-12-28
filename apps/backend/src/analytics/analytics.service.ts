@@ -215,11 +215,17 @@ export class AnalyticsService {
         }
       }
       const daysUntil = Math.max(0, date.startOf('day').diff(today, 'day'));
-      const severity = chargeSeverity(covered, daysUntil, account?.isPostpaid ?? false);
+      const source = owner(s);
+      const severity = chargeSeverity(
+        covered,
+        daysUntil,
+        account?.isPostpaid ?? false,
+        source.providerKind,
+      );
       return {
         serviceUuid: s.uuid,
         name: s.name,
-        ...owner(s),
+        ...source,
         ...serviceBadgeFields(s),
         nextBillingAt: s.nextBillingAt!.toISOString(),
         cost: new Decimal(s.cost.toString()).toFixed(2),

@@ -8,6 +8,7 @@ export const dashboard = {
     hero: {
       runRate: 'Monthly run-rate',
       allCovered: 'All covered',
+      noAlerts: 'No balance alerts',
       needAttention_one: '{{count}} needs attention',
       needAttention_other: '{{count}} need attention',
       meta: '≈ {{yearly}}/yr · paid this month {{paid}} · spent total {{spent}}',
@@ -58,6 +59,7 @@ export const dashboard = {
       insufficientBalance: 'Insufficient balance',
       balanceOk: 'Covered by balance',
       balanceUnknown: 'Balance unknown',
+      manual: 'Manual tracking',
     },
     log: {
       lastFailed: 'Last failed sync',
@@ -123,6 +125,7 @@ export const dashboard = {
     hero: {
       runRate: 'Расходы в месяц',
       allCovered: 'Всё покрыто',
+      noAlerts: 'Нет предупреждений о балансе',
       // One form for every count: "Требуют внимания: N" reads fine for 1, 3 and 25 alike.
       needAttention: 'Требуют внимания: {{count}}',
       meta: '≈ {{yearly}}/год · оплачено в этом месяце {{paid}} · всего потрачено {{spent}}',
@@ -173,6 +176,7 @@ export const dashboard = {
       insufficientBalance: 'Не хватает баланса',
       balanceOk: 'Покрыто балансом',
       balanceUnknown: 'Баланс неизвестен',
+      manual: 'Ручной учет',
     },
     log: {
       lastFailed: 'Последний упавший синк',

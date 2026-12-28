@@ -47,3 +47,27 @@ test('covered charge follows date proximity only', () => {
 test('explicit shortfall stays critical even for postpaid', () => {
   assert.equal(chargeSeverity(false, 5, true), 'critical');
 });
+
+test('manual renewals use the due date when no balance is available', () => {
+  for (const days of [14, 8, 7, 6, 4]) {
+    assert.equal(chargeSeverity(null, days, false, 'manual'), 'ok');
+  }
+  for (const days of [3, 1, 0]) {
+    assert.equal(chargeSeverity(null, days, false, 'manual'), 'warning');
+  }
+});
+
+test('missing balances still alert on prepaid API accounts', () => {
+  assert.equal(chargeSeverity(null, 7, false, 'billmgr'), 'critical');
+  assert.equal(chargeSeverity(null, 8, false, 'billmgr'), 'ok');
+  assert.equal(chargeSeverity(null, 7, true, 'billmgr'), 'ok');
+  assert.equal(chargeSeverity(null, 3, true, 'billmgr'), 'warning');
+});
+
+test('a known shortfall keeps its severity regardless of provider kind', () => {
+  for (const kind of ['manual', 'doubleservers']) {
+    assert.equal(chargeSeverity(false, 7, false, kind), 'critical');
+    assert.equal(chargeSeverity(false, 8, false, kind), 'warning');
+    assert.equal(chargeSeverity(true, 7, false, kind), 'ok');
+  }
+});
