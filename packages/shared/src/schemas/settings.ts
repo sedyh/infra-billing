@@ -10,6 +10,7 @@ import {
 
 export const settingsSchema = z.object({
   baseCurrency: currencySchema.describe('Base currency for analytics'),
+  showTableAmountsInBaseCurrency: z.boolean().describe('Show table amounts in the base currency'),
   syncIntervalHours: z.number().int().positive().describe('Auto-sync interval in hours'),
   // When the next scheduled autosync will run (read-only; not part of the update payload).
   nextSyncAt: isoDateSchema.describe('Next scheduled autosync').nullable(),
@@ -49,6 +50,10 @@ export type Settings = z.infer<typeof settingsSchema>;
 
 export const updateSettingsSchema = z.object({
   baseCurrency: currencySchema.describe('Base currency for analytics').optional(),
+  showTableAmountsInBaseCurrency: z
+    .boolean()
+    .describe('Show table amounts in the base currency')
+    .optional(),
   syncIntervalHours: z.number().int().positive().describe('Auto-sync interval in hours').optional(),
   rateSource: rateSourceSchema.describe('Exchange rate source').optional(),
   notificationsEnabled: z.boolean().describe('Telegram notifications enabled').optional(),

@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 
+import { CurrencyModule } from '../currency/currency.module';
+
 @Module({
+  imports: [CurrencyModule],
   controllers: [PaymentsController],
   providers: [PaymentsService],
   exports: [PaymentsService],

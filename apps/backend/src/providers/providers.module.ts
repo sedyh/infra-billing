@@ -6,7 +6,10 @@ import { ProviderCredentialsService } from './provider-credentials.service';
 import { ProvidersController } from './providers.controller';
 import { ProvidersService } from './providers.service';
 
+import { CurrencyModule } from '../currency/currency.module';
+
 @Module({
+  imports: [CurrencyModule],
   controllers: [ProvidersController, ProviderAccountsController],
   providers: [
     ProvidersService,

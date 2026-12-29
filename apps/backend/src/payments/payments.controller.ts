@@ -28,11 +28,16 @@ import {
   UpdatePaymentDto,
 } from './dto/payment.dto';
 
+import { CurrencyService } from '../currency/currency.service';
+
 @ApiBearerAuth()
 @ApiTags(CONTROLLERS_INFO.PAYMENTS.TAG)
 @Controller(API.PAYMENTS)
 export class PaymentsController {
-  constructor(private readonly payments: PaymentsService) {}
+  constructor(
+    private readonly payments: PaymentsService,
+    private readonly currency: CurrencyService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List payments' })
@@ -41,8 +46,12 @@ export class PaymentsController {
     description:
       'With collapseCharges=true, items also hold charge groups: { month, count, amount, items, … }',
   })
-  list(@Query() query: PaymentQueryDto) {
-    return this.payments.list(query);
+  async list(@Query() query: PaymentQueryDto) {
+    const page = await this.payments.list(query);
+    await this.currency.attachTableRates(
+      page.items.flatMap((row) => ('items' in row ? row.items : [row])),
+    );
+    return page;
   }
 
   @Post()

@@ -1,6 +1,6 @@
 import { dateToIso } from '@common/serialize';
 import { ExchangeRate } from '@generated/prisma/client';
-import { CBR_CURRENCIES, Rate, RateBackfill } from '@infra/shared';
+import { CBR_CURRENCIES, Payment, Rate, RateBackfill } from '@infra/shared';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import Decimal from 'decimal.js';
@@ -200,6 +200,32 @@ export class CurrencyService implements OnApplicationBootstrap {
     const { rateSource } = await this.getEffectiveSettings();
     if (rateSource !== 'cbr') return [USDT];
     return [...CBR_CURRENCIES.filter((c) => c !== RATE_BASE), USDT];
+  }
+
+  /** Decorate just the page being returned. Never substitute unconverted money for a missing quote. */
+  async attachTableRates(payments: Payment[]): Promise<void> {
+    if (!payments.length) return;
+    const settings = await this.settings.find();
+    const baseCurrency = settings?.baseCurrency ?? 'RUB';
+    if (
+      settings?.showTableAmountsInBaseCurrency === false ||
+      payments.every((p) => p.currency === baseCurrency)
+    )
+      return;
+    const history = await this.getHistoricalRates();
+    for (const payment of payments) {
+      if (payment.currency === baseCurrency) continue;
+      const rates = history.ratesOn(new Date(payment.paymentDate));
+      const source = rates.get(payment.currency);
+      const base = rates.get(baseCurrency);
+      if (source?.gt(0) && base?.gt(0)) {
+        payment.tableFx = {
+          baseCurrency,
+          sourceRate: source.toString(),
+          baseRate: base.toString(),
+        };
+      }
+    }
   }
 
   /** Date-indexed archive for past spend. `latest` is passed by callers that already have it. */

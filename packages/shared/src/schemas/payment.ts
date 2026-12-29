@@ -18,6 +18,10 @@ export const paymentSchema = z.object({
     .nullable(),
   currency: currencySchema.describe('Currency code'),
   description: z.string().describe('Payment description').nullable(),
+  // Optional display-only RUB quotes for this payment's UTC date, never persisted.
+  tableFx: z
+    .object({ baseCurrency: currencySchema, sourceRate: z.string(), baseRate: z.string() })
+    .optional(),
   paymentDate: isoDateSchema.describe('Payment date'),
   type: paymentTypeSchema.describe('Payment type'),
   externalId: z.string().describe('Provider record ID').nullable(),

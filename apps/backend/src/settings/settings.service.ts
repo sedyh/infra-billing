@@ -7,6 +7,7 @@ import { SyncService } from '../sync/sync.service';
 
 interface SettingsRow {
   baseCurrency: string;
+  showTableAmountsInBaseCurrency: boolean;
   syncIntervalHours: number;
   rateSource: string;
   notificationsEnabled: boolean;
@@ -43,6 +44,8 @@ export class SettingsService {
     await this.get(); // ensure the row exists
     const data: Prisma.SettingsUpdateInput = {};
     if (dto.baseCurrency !== undefined) data.baseCurrency = dto.baseCurrency;
+    if (dto.showTableAmountsInBaseCurrency !== undefined)
+      data.showTableAmountsInBaseCurrency = dto.showTableAmountsInBaseCurrency;
     if (dto.syncIntervalHours !== undefined) data.syncIntervalHours = dto.syncIntervalHours;
     if (dto.rateSource !== undefined) data.rateSource = dto.rateSource;
     if (dto.notificationsEnabled !== undefined)
@@ -76,6 +79,7 @@ export class SettingsService {
   private toDto(row: SettingsRow): Settings {
     return {
       baseCurrency: row.baseCurrency,
+      showTableAmountsInBaseCurrency: row.showTableAmountsInBaseCurrency,
       syncIntervalHours: row.syncIntervalHours,
       nextSyncAt: this.sync.getNextSyncAt()?.toISOString() ?? null,
       rateSource: row.rateSource as RateSource,

@@ -29,11 +29,16 @@ import {
 } from './dto/provider-account.dto';
 import { ProviderCredentialsRevealDto } from './dto/provider.dto';
 
+import { CurrencyService } from '../currency/currency.service';
+
 @ApiBearerAuth()
 @ApiTags(CONTROLLERS_INFO.PROVIDER_ACCOUNTS.TAG)
 @Controller(API.PROVIDER_ACCOUNTS)
 export class ProviderAccountsController {
-  constructor(private readonly accounts: ProviderAccountsService) {}
+  constructor(
+    private readonly accounts: ProviderAccountsService,
+    private readonly currency: CurrencyService,
+  ) {}
 
   // Returns decrypted secrets, so it stays off-limits to API tokens: those are unscoped and live in
   // scripts, and a leaked one must not be able to drain every hoster password and TOTP seed.
@@ -58,8 +63,12 @@ export class ProviderAccountsController {
     summary: 'Manual payments that an import has since brought in too (same type, amount, ±3 days)',
   })
   @ApiOkResponse({ type: DuplicatePaymentsDto })
-  duplicatePayments(@Param(ID_PARAM, ParseUUIDPipe) uuid: string) {
-    return this.accounts.duplicatePayments(uuid);
+  async duplicatePayments(@Param(ID_PARAM, ParseUUIDPipe) uuid: string) {
+    const page = await this.accounts.duplicatePayments(uuid);
+    await this.currency.attachTableRates(
+      page.items.flatMap((pair) => [pair.manual, pair.imported]),
+    );
+    return page;
   }
 
   @Post(API_SUB.ACCOUNT_DUPLICATE_PAYMENTS_REMOVE)

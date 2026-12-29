@@ -2,6 +2,7 @@ model Settings {
   id                Int    @id @default(1) @map("id")
   baseCurrency      String @default("RUB") @map("base_currency")
   syncIntervalHours Int    @default(6) @map("sync_interval_hours")
+  showTableAmountsInBaseCurrency Boolean @default(true) @map("show_table_amounts_in_base_currency")
   rateSource        String @default("cbr") @map("rate_source")
 
   // Telegram notifications (managed in-panel). Token is AES-GCM encrypted, never returned by API.

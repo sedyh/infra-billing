@@ -1,14 +1,8 @@
 // Exercise the generated Prisma filters (including nullable service links) in an isolated
 // PostgreSQL database. The socket is private to the test, with no external database or port.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const os = require('node:os');
 const test = require('node:test');
-const { PGlite } = require('@electric-sql/pglite');
-const { PGLiteSocketServer } = require('@electric-sql/pglite-socket');
-const { PrismaPg } = require('@prisma/adapter-pg');
-const { PrismaClient } = require('../dist/generated/prisma/client');
+const { database } = require('./test-database');
 const { AnalyticsService } = require('../dist/analytics/analytics.service');
 const { ServicesService } = require('../dist/services/services.service');
 const { PaymentsService } = require('../dist/payments/payments.service');
@@ -22,28 +16,6 @@ const {
 const { ProvidersRepository } = require('../dist/repositories/providers/providers.repository');
 const { ServicesRepository } = require('../dist/repositories/services/services.repository');
 const { ProjectsRepository } = require('../dist/repositories/projects/projects.repository');
-
-async function database(t) {
-  const db = new PGlite();
-  const host = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-'));
-  const server = new PGLiteSocketServer({ db, path: path.join(host, '.s.PGSQL.5432') });
-  const prisma = new PrismaClient({
-    adapter: new PrismaPg({ host, port: 5432, database: 'postgres', user: 'postgres', max: 1 }),
-  });
-  t.after(async () => {
-    await prisma.$disconnect();
-    await server.stop();
-    await db.close();
-    fs.rmdirSync(host);
-  });
-  const dir = path.join(__dirname, '../prisma/migrations');
-  for (const name of fs.readdirSync(dir).sort()) {
-    if (/^\d/.test(name))
-      await db.exec(fs.readFileSync(path.join(dir, name, 'migration.sql'), 'utf8'));
-  }
-  await server.start();
-  return prisma;
-}
 
 test('disabling a model affects analytical spend, not the ledger or real balance runway', async (t) => {
   const db = await database(t);
