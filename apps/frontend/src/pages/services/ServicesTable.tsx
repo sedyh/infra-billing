@@ -34,7 +34,6 @@ import {
 } from './ServiceTypeIcon';
 
 const NAME_MAX_LENGTH = 40;
-const DESCRIPTION_MAX_LENGTH = 60;
 const COLUMNS = 10;
 
 // Metered and one-off services are left out, as in the dashboard's overdue list: a past date
@@ -176,7 +175,7 @@ export function ServicesTable({
                       label={t(s.isActive ? 'services.statusActive' : 'services.statusInactive')}
                     />
                   </TableCell>
-                  <TableCell className="max-w-[320px]">
+                  <TableCell className="min-w-[240px] max-w-[320px] xl:max-w-[420px]">
                     <div className="flex min-w-0 items-center gap-2">
                       {LOCATED_TYPES.has(s.type) ? (
                         <CountryFlag code={s.countryCode} />
@@ -201,19 +200,11 @@ export function ServicesTable({
                         ) : (
                           <p className="truncate font-medium">{s.name}</p>
                         )}
-                        {s.description &&
-                          (s.description.length > DESCRIPTION_MAX_LENGTH ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <p className="truncate text-[13px] text-ink-2">
-                                  {truncate(s.description, DESCRIPTION_MAX_LENGTH)}
-                                </p>
-                              </TooltipTrigger>
-                              <TooltipContent className="max-w-xs">{s.description}</TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <p className="truncate text-[13px] text-ink-2">{s.description}</p>
-                          ))}
+                        {s.description && (
+                          <p className="text-[13px] leading-snug whitespace-pre-wrap wrap-anywhere text-ink-2">
+                            {s.description}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </TableCell>

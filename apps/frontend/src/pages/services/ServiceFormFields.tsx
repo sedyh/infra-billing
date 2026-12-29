@@ -10,6 +10,7 @@ import { FormSection } from '@/components/FormSection';
 import { ProviderCombobox } from '@/components/ProviderCombobox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { normalizeMoney, trimMoney } from '@/utils/format';
 import { AccountSelect, accountsOf, impliedAccount } from './AccountSelect';
 import { OverriddenMark } from './OverriddenMark';
@@ -57,6 +58,7 @@ export function ServiceFormFields({
   onTypeCreated,
 }: ServiceFormFieldsProps) {
   const { t } = useTranslation();
+  const DescriptionField = editing ? Textarea : Input;
   const {
     register,
     control,
@@ -249,8 +251,9 @@ export function ServiceFormFields({
 
         <div className="space-y-2">
           <Label htmlFor="service-description">{t('services.fieldDescription')}</Label>
-          <Input
+          <DescriptionField
             id="service-description"
+            className={editing ? 'min-h-9 py-1.5 wrap-anywhere' : undefined}
             maxLength={500}
             placeholder={t('services.descriptionPlaceholder')}
             {...register('description')}

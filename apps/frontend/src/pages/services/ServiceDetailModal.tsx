@@ -146,7 +146,7 @@ export function ServiceDetailModal({
           </DialogHeader>
 
           <div className="overflow-y-auto pr-1 -mr-1">
-            <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
               <form id="service-detail-form" onSubmit={onSubmit} className="space-y-4">
                 <ServiceFormFields
                   form={form}
