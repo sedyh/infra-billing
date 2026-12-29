@@ -25,12 +25,13 @@ function apiError(status, error) {
 }
 
 /** `responses` maps a path to its body; an Error value is thrown, a missing list is empty. */
-function connector(t, responses) {
+function connector(t, responses, raw = ' snk_fixture\n', paths = []) {
   t.mock.method(axios, 'create', (config) => {
     assert.equal(config.baseURL, 'https://api.senko.digital/v1');
     assert.equal(config.headers.Authorization, 'Bearer snk_fixture');
     return {
       get: async (path, req) => {
+        paths.push(path);
         assert.equal(req.signal, signal);
         const body = responses[path] ?? { items: [] };
         if (body instanceof Error) throw body;
@@ -38,7 +39,7 @@ function connector(t, responses) {
       },
     };
   });
-  return new SenkoConnector(' snk_fixture\n');
+  return new SenkoConnector(raw);
 }
 
 test('maps the main balance without the bonus credit', async (t) => {
@@ -182,4 +183,159 @@ test('names the address a restricted token was used from', async (t) => {
     assert.doesNotMatch(e.message, /snk_/);
     return true;
   });
+});
+
+const scoped = JSON.stringify({ token: 'snk_fixture', vpsIds: ['1', '2'] });
+
+test('scoped sync only returns selected servers and explicitly linked charges', async (t) => {
+  const paths = [];
+  const expense = {
+    id: 1,
+    type: 'virtual_server',
+    service_id: 1,
+    name: 'Private note',
+    charged_on: '2026-07-05',
+    amount: eur('10'),
+  };
+  const c = connector(
+    t,
+    {
+      '/vds': { items: [vds, { ...vds, id: 3 }, { ...vds, id: 2 }] },
+      '/payments/expenses': {
+        items: [
+          expense,
+          { ...expense, id: 2, service_id: null },
+          { ...expense, id: 3, service_id: 3, type: 'ip', name: 'Other (#1)' },
+          { ...expense, id: 4, service_id: 2, type: 'ip', name: 'Other (#3)' },
+        ],
+      },
+    },
+    scoped,
+    paths,
+  );
+  assert.equal(c.partialServiceList, true);
+  assert.equal((await c.fetchAccount(signal)).balance, null);
+  assert.deepEqual(
+    (await c.fetchServices(signal)).map((s) => s.externalId),
+    ['1', '2'],
+  );
+  const rows = await c.fetchPayments(signal);
+  assert.deepEqual(
+    rows.map((r) => [r.type, r.externalId, r.serviceExternalId, r.description]),
+    [
+      ['charge', 'expense:1', '1', undefined],
+      ['charge', 'expense:4', '2', undefined],
+    ],
+  );
+  assert.deepEqual(paths, ['/vds', '/payments/expenses']);
+});
+
+test('scoped sync rejects partial, ambiguous and unavailable inventories without remote details', async (t) => {
+  const responses = {};
+  const c = connector(t, responses, scoped);
+  for (const items of [
+    [vds],
+    [vds, vds, { ...vds, id: 2 }],
+    [vds, { ...vds, id: 2, status: 'deleted' }],
+  ]) {
+    responses['/vds'] = { items };
+    await assert.rejects(c.fetchServices(signal), /Senko: .*VPS/);
+  }
+  responses['/vds'] = apiError(403, { code: 'private', message: 'private' });
+  await assert.rejects(c.fetchServices(signal), { message: 'Senko: failed to fetch /vds' });
+  responses['/payments/expenses'] = { items: ['private'] };
+  await assert.rejects(c.fetchPayments(signal), {
+    message: 'Senko: unexpected /payments/expenses response',
+  });
+});
+
+test('malformed selections cannot become account-wide credentials', () => {
+  for (const vpsIds of [
+    undefined,
+    null,
+    [],
+    [1],
+    ['0'],
+    ['-1'],
+    ['01'],
+    ['1', '1'],
+    ['1.1'],
+    ['9007199254740992'],
+  ]) {
+    assert.throws(
+      () => new SenkoConnector(JSON.stringify({ token: 'snk_fixture', vpsIds })),
+      /Invalid Senko credentials/,
+    );
+  }
+  for (const raw of [
+    '{',
+    '[]',
+    'null',
+    scoped.slice(0, -1),
+    JSON.stringify({ token: '', vpsIds: ['1'] }),
+  ]) {
+    assert.throws(() => new SenkoConnector(raw), /Invalid Senko credentials/);
+  }
+});
+
+test('account DTOs and token rotation retain the encrypted VPS selection', async () => {
+  const { randomBytes } = require('node:crypto');
+  const { CryptoService } = require('../dist/crypto/crypto.service');
+  const { ProviderCredentialsService } = require('../dist/providers/provider-credentials.service');
+  const { ProvidersService } = require('../dist/providers/providers.service');
+  const { ProviderAccountsService } = require('../dist/providers/provider-accounts.service');
+  const { CreateProviderDto } = require('../dist/providers/dto/provider.dto');
+  const {
+    CreateProviderAccountDto,
+    UpdateProviderAccountDto,
+  } = require('../dist/providers/dto/provider-account.dto');
+  const crypto = new CryptoService({ encryptionKey: randomBytes(32).toString('base64') });
+  const credentials = new ProviderCredentialsService(crypto);
+  const provider = { uuid: 'p', kind: 'senko', accounts: [] };
+  const row = { uuid: 'a', provider };
+  const accounts = {
+    create: async (data) => Object.assign(row, data),
+    update: async (_, data) => Object.assign(row, data),
+    findByUuid: async () => row,
+    findCredentials: async () => row,
+  };
+  const providers = new ProvidersService(
+    { findWithAccounts: async () => provider },
+    accounts,
+    credentials,
+  );
+  const service = new ProviderAccountsService(accounts, credentials);
+  const first = CreateProviderDto.create({
+    name: 'Example',
+    kind: 'senko',
+    account: { token: scoped },
+  });
+  assert.equal(first.account.token, scoped);
+  const dto = CreateProviderAccountDto.create({ label: 'Selected', token: scoped });
+  const created = await providers.addAccount(provider.uuid, dto);
+  assert.equal(created.hasToken, true);
+  assert.equal(created.token, undefined);
+  assert.deepEqual(await service.revealCredentials(row.uuid), { token: 'snk_fixture' });
+  const update = (patch) => service.update(row.uuid, UpdateProviderAccountDto.create(patch));
+  const stored = row.credentialsEnc;
+  await update({ isEnabled: true });
+  assert.equal(row.credentialsEnc, stored);
+  await update({ token: 'snk_replacement' });
+  assert.deepEqual(JSON.parse(crypto.decrypt(row.credentialsEnc)), {
+    token: 'snk_replacement',
+    vpsIds: ['1', '2'],
+  });
+  await assert.rejects(
+    update({ token: '{"token":"snk_fixture","vpsIds":[]}' }),
+    /Invalid Senko credentials/,
+  );
+  row.credentialsEnc = crypto.encrypt('{');
+  await assert.rejects(update({ token: 'snk_replacement' }), /Invalid Senko credentials/);
+  row.credentialsEnc = new Uint8Array();
+  await assert.rejects(update({ token: 'snk_replacement' }), /Invalid Senko credentials/);
+  const full = credentials.buildCredentials('senko', { token: 'snk_fixture' });
+  assert.equal(
+    crypto.decrypt(credentials.buildCredentials('senko', { token: 'snk_replacement' }, full)),
+    'snk_replacement',
+  );
 });

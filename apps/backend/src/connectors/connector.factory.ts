@@ -173,7 +173,6 @@ export class ConnectorFactory {
         // H2NEXUS secret is the raw API key (h2k_…, sent as the Authorization Bearer header).
         return new H2NexusConnector(token);
       case 'senko':
-        // Senko secret is the raw API token (snk_…, sent as the Authorization Bearer header).
         return new SenkoConnector(token);
       case 'gigahost':
         // Gigahost secret is the raw API key (flux_live_…, sent as the Authorization Bearer header).

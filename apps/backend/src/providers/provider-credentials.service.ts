@@ -21,6 +21,7 @@ import {
 } from '@connectors/ishosting/ishosting.types';
 import { vkCloudCredentialsSchema } from '@connectors/vkcloud/vkcloud.connector';
 import { VDSINA_BASE_URLS } from '@connectors/vdsina/vdsina.types';
+import { parseSenkoCredentials } from '@connectors/senko/senko.types';
 import { SERVERSPACE_BASE_URLS } from '@connectors/serverspace/serverspace.types';
 import type { YandexCredentials } from '../connectors/yandex/yandex.types';
 import { CryptoService } from '../crypto/crypto.service';
@@ -209,11 +210,15 @@ export class ProviderCredentialsService {
       kind === 'akenai' ||
       kind === 'ultahost' ||
       kind === 'h2nexus' ||
-      kind === 'senko' ||
       kind === 'gigahost'
     ) {
       const token = this.decryptRaw(enc);
       return token ? { token } : {};
+    }
+
+    if (kind === 'senko') {
+      const raw = this.decryptRaw(enc);
+      return raw ? { token: parseSenkoCredentials(raw).token } : {};
     }
 
     if (kind === 'openrouter') {
@@ -332,6 +337,23 @@ export class ProviderCredentialsService {
     },
     existingEnc?: Uint8Array | null,
   ): Uint8Array<ArrayBuffer> | null {
+    if (kind === 'senko') {
+      if (dto.token === undefined) return null;
+      let raw: string;
+      try {
+        const { token, vpsIds } = parseSenkoCredentials(dto.token);
+        // The edit form sends just the replacement key. A failed decrypt must not lift a scope.
+        const ids =
+          vpsIds ??
+          (existingEnc
+            ? parseSenkoCredentials(this.crypto.decrypt(existingEnc)).vpsIds
+            : undefined);
+        raw = ids ? JSON.stringify({ token, vpsIds: ids }) : token;
+      } catch {
+        throw new BadRequestException('Invalid Senko credentials or VPS selection');
+      }
+      return this.crypto.encrypt(raw);
+    }
     if (kind === 'openrouter') {
       if (!dto.token && dto.useCatalogNames === undefined) {
         return null;

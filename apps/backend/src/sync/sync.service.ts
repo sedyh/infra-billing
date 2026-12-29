@@ -195,7 +195,12 @@ export class SyncService implements OnModuleInit {
           connector.fetchServices(controller.signal),
         );
         const owner = { accountUuid, providerUuid };
-        const servicesFound = await this.upsertServices(owner, fetched, remote.currency);
+        const servicesFound = await this.upsertServices(
+          owner,
+          fetched,
+          remote.currency,
+          connector.partialServiceList,
+        );
 
         // Import the payment/expense ledger for connectors that expose one (e.g. BILLmanager).
         // Non-fatal: a ledger failure must not lose the services/balance sync.
@@ -271,6 +276,7 @@ export class SyncService implements OnModuleInit {
     owner: AccountOwner,
     fetched: ServiceData[],
     accountCurrency: string,
+    partialServiceList = false,
   ): Promise<number> {
     const seen = new Set<string>();
     for (const sd of fetched) {
@@ -355,7 +361,8 @@ export class SyncService implements OnModuleInit {
     }
 
     // Managed services no longer returned by the API → mark inactive (don't delete).
-    await this.services.deactivateMissing(owner.accountUuid, Array.from(seen));
+    if (!partialServiceList)
+      await this.services.deactivateMissing(owner.accountUuid, Array.from(seen));
 
     return fetched.length;
   }

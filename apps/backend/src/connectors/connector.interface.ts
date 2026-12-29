@@ -42,6 +42,8 @@ export interface Connector {
   fetchAccount(signal: AbortSignal): Promise<Account>;
   /** Provider resources mapped to our domain model (no DB writes). */
   fetchServices(signal: AbortSignal): Promise<ServiceData[]>;
+  /** A partial inventory is not evidence that other services have disappeared. */
+  readonly partialServiceList?: boolean;
   /** Optional payment/expense ledger, for providers that expose one (e.g. BILLmanager). */
   fetchPayments?(signal: AbortSignal): Promise<PaymentData[]>;
   /** Full date window returned by an authoritative ledger export. */

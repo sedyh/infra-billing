@@ -85,6 +85,7 @@ function build(apiByAccount) {
     // The decrypted "token" is the account uuid, so each account gets its own API answer.
     create: (_kind, token) => ({
       fetchAccount: async () => ({ balance: null, currency: 'EUR' }),
+      partialServiceList: apiByAccount[token].partialServiceList,
       fetchServices: async () => apiByAccount[token].services,
       fetchPayments: async () => apiByAccount[token].payments ?? [],
     }),
@@ -277,4 +278,21 @@ test('sync records the synced price with its period and currency, even when over
   assert.equal(s.meta.syncedCost, '93.00');
   assert.equal(s.meta.syncedPeriod, 'daily');
   assert.equal(s.meta.syncedCurrency, 'EUR'); // no currency from the connector → the account's
+});
+
+test('a partial inventory leaves unrelated managed services on the same account untouched', async () => {
+  const account = { services: [server('1', 'first'), server('2', 'second')] };
+  const { svc, services, errors } = build({ a1: account });
+  await svc.syncAccount('a1');
+  account.partialServiceList = true;
+  account.services = [server('1', 'updated')];
+  await svc.syncAccount('a1');
+  assert.deepEqual(errors, []);
+  assert.deepEqual(
+    services.map((s) => [s.name, s.isActive]),
+    [
+      ['updated', true],
+      ['second', true],
+    ],
+  );
 });

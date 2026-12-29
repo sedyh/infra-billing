@@ -10,6 +10,7 @@ import {
 } from './senko.mapper';
 import {
   type SenkoError,
+  parseSenkoCredentials,
   senkoBalance,
   senkoExpense,
   senkoPayment,
@@ -31,12 +32,20 @@ const SERVICE_LISTS = [
 export class SenkoConnector implements Connector {
   private readonly http: AxiosInstance;
 
-  constructor(token: string) {
+  private readonly vpsIds?: ReadonlySet<string>;
+
+  get partialServiceList(): boolean {
+    return this.vpsIds !== undefined;
+  }
+
+  constructor(raw: string) {
+    const { token, vpsIds } = parseSenkoCredentials(raw);
+    if (vpsIds) this.vpsIds = new Set(vpsIds);
     this.http = createHttp({
       baseURL: BASE_URL,
       timeout: REQUEST_TIMEOUT_MS,
       maxRedirects: 0,
-      headers: { Authorization: `Bearer ${token.trim()}`, Accept: 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     });
   }
 
@@ -45,12 +54,28 @@ export class SenkoConnector implements Connector {
   }
 
   async fetchAccount(signal: AbortSignal): Promise<Account> {
+    // Every VPS has its own currency. No shared balance or balance snapshot in partial mode.
+    if (this.vpsIds) return { balance: null, currency: 'EUR' };
     // The bonus credit is not real money, so only the main balance counts.
     const { balance } = await this.get('/payments/balance', senkoBalance, signal);
     return { balance: balance.amount, currency: balance.currency };
   }
 
   async fetchServices(signal: AbortSignal): Promise<ServiceData[]> {
+    if (this.vpsIds) {
+      const remaining = new Set(this.vpsIds);
+      const selected: ServiceData[] = [];
+      for (const service of await this.list('/vds', senkoService, signal)) {
+        const id = String(service.id);
+        if (!this.vpsIds.has(id)) continue;
+        if (!remaining.delete(id) || !isLiveSenkoService(service)) {
+          throw new Error('Senko: duplicate or unavailable selected VPS');
+        }
+        selected.push(mapSenkoService(service, 'vps'));
+      }
+      if (remaining.size) throw new Error('Senko: incomplete VPS selection');
+      return selected;
+    }
     const lists = await Promise.all(
       SERVICE_LISTS.map(async ({ path, type }) =>
         (await this.list(path, senkoService, signal))
@@ -62,6 +87,16 @@ export class SenkoConnector implements Connector {
   }
 
   async fetchPayments(signal: AbortSignal): Promise<PaymentData[]> {
+    if (this.vpsIds) {
+      const charges: PaymentData[] = [];
+      for (const expense of await this.list('/payments/expenses', senkoExpense, signal)) {
+        if (expense.service_id === null || !this.vpsIds.has(String(expense.service_id))) continue;
+        // Never infer ownership from free text or store it on a scoped account.
+        const charge = mapSenkoExpense({ ...expense, name: '' });
+        if (charge) charges.push(charge);
+      }
+      return charges;
+    }
     const [payments, expenses] = await Promise.all([
       this.list('/payments', senkoPayment, signal),
       this.list('/payments/expenses', senkoExpense, signal),
@@ -90,6 +125,7 @@ export class SenkoConnector implements Connector {
     try {
       ({ data: body } = await this.http.get(path, { signal }));
     } catch (e) {
+      if (this.vpsIds) throw new Error(`Senko: failed to fetch ${path}`);
       if (!axios.isAxiosError(e) || !e.response) throw e;
       const { code, message, details } = (e.response.data as SenkoError | undefined)?.error ?? {};
       if (whenDisabled && e.response.status === 404 && code === 'feature_disabled') {
@@ -105,6 +141,7 @@ export class SenkoConnector implements Connector {
     }
     const result = schema.safeParse(body);
     if (!result.success) {
+      if (this.vpsIds) throw new Error(`Senko: unexpected ${path} response`);
       const issue = result.error.issues[0];
       throw new Error(
         `Senko: unexpected ${path} response (${issue?.path.join('.') || 'body'}: ${issue?.message})`,

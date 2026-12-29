@@ -4,6 +4,36 @@ import { z } from 'zod';
 // Senko Digital API v1 (https://api.senko.digital). Only the fields we use. Enums stay plain
 // strings: the API may add new values at any time.
 
+const token = z
+  .string()
+  .trim()
+  .regex(/^snk_[A-Za-z0-9._~+/=-]+$/);
+const scopedCredentials = z
+  .object({
+    token,
+    vpsIds: z
+      .array(
+        z
+          .string()
+          .regex(/^[1-9]\d*$/)
+          .refine((id) => Number.isSafeInteger(Number(id))),
+      )
+      .min(1)
+      .refine((ids) => new Set(ids).size === ids.length),
+  })
+  .strict();
+
+/** Only a bare token means full access. Never fall back to it after a JSON error. */
+export function parseSenkoCredentials(raw: string): { token: string; vpsIds?: string[] } {
+  const bare = token.safeParse(raw);
+  if (bare.success) return { token: bare.data };
+  try {
+    return scopedCredentials.parse(JSON.parse(raw));
+  } catch {
+    throw new Error('Invalid Senko credentials or VPS selection');
+  }
+}
+
 const id = z.number().int().nonnegative();
 
 /** Decimal string with an ISO 4217 code; the balance is negative when money is owed. */
