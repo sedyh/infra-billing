@@ -1,3 +1,4 @@
+import { useTableMoney, TableValue } from '@/components/TableMoney';
 import type { Service } from '@infra/shared';
 import { useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -31,6 +32,7 @@ export function BumpNextBillingDialog({
   onClose,
 }: BumpNextBillingDialogProps) {
   const { t } = useTranslation();
+  const money = useTableMoney();
   // The parent nulls `services` on close while the dialog is still fading out; keep showing the
   // last one so the text doesn't vanish and the box doesn't shrink mid-animation.
   const last = useRef(services);
@@ -39,14 +41,18 @@ export function BumpNextBillingDialog({
   const dated = shown.filter((s) => s.nextBillingAt);
   const skipped = shown.length - dated.length;
   const [single] = shown.length === 1 ? dated : [];
-  const totals = [...new Set(dated.map((s) => s.currency))]
-    .map((currency) =>
-      formatCost(
-        sumMoney(dated.filter((s) => s.currency === currency).map((s) => s.cost)),
-        currency,
-      ),
-    )
-    .join(' + ');
+  const totals =
+    money.base !== null
+      ? (money.total(dated.map((s) => ({ amount: s.cost, currency: s.currency }))) ??
+        t('common.noExchangeRate'))
+      : [...new Set(dated.map((s) => s.currency))]
+          .map((currency) =>
+            formatCost(
+              sumMoney(dated.filter((s) => s.currency === currency).map((s) => s.cost)),
+              currency,
+            ),
+          )
+          .join(' + ');
 
   return (
     <Dialog open={!!services} onOpenChange={(o) => !o && !isPending && onClose()}>
@@ -59,7 +65,8 @@ export function BumpNextBillingDialog({
                 i18nKey="services.bumpText"
                 values={{
                   date: formatDateShort(nextDateOf(single)),
-                  amount: formatCost(single.cost, single.currency),
+                  amount:
+                    money.current(single.cost, single.currency, true) ?? t('common.noExchangeRate'),
                 }}
                 components={{ mono: <span className="text-foreground" /> }}
               />
@@ -80,7 +87,9 @@ export function BumpNextBillingDialog({
                   <span className="min-w-0 truncate" title={s.name}>
                     {s.name}
                   </span>
-                  <span className="shrink-0">{formatCost(s.cost, s.currency)}</span>
+                  <span className="shrink-0">
+                    <TableValue value={money.current(s.cost, s.currency, true)} />
+                  </span>
                 </span>
                 <span className="block text-[13px] text-ink-2">
                   {formatDateShort(s.nextBillingAt)} → {formatDateShort(nextDateOf(s))}

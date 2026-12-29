@@ -4,6 +4,7 @@ export const common = {
   en: {
     common: {
       save: 'Save',
+      noExchangeRate: 'No exchange rate available',
       add: 'Add',
       edit: 'Edit',
       delete: 'Delete',
@@ -252,6 +253,7 @@ export const common = {
   ru: {
     common: {
       save: 'Сохранить',
+      noExchangeRate: 'Нет курса для пересчета',
       add: 'Добавить',
       edit: 'Редактировать',
       delete: 'Удалить',

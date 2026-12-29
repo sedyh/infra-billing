@@ -1,3 +1,4 @@
+import { TableValue } from '@/components/TableMoney';
 import { IconExternalLink } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -126,7 +127,9 @@ function AttentionCard({ title, rows, cols, className }: AttentionCardProps) {
                   {r.note}
                 </TableCell>
                 <TableCell className="text-[13px] text-ink-2">{r.when}</TableCell>
-                <TableCell className="text-right">{r.amount}</TableCell>
+                <TableCell className="text-right">
+                  <TableValue value={r.amount} />
+                </TableCell>
                 <TableCell className="pr-6">
                   <CabinetLink url={r.provider.loginUrl} name={providerName} />
                 </TableCell>
@@ -177,7 +180,9 @@ function TopUpCard({ rows }: { rows: AttentionRow[] }) {
                   {t('dashboard.attention.topUpFor', { names: r.note, when: r.when })}
                 </p>
               </div>
-              <span className="shrink-0 font-medium text-warn">{r.amount}</span>
+              <span className="shrink-0 font-medium text-warn">
+                <TableValue value={r.amount} />
+              </span>
               <CabinetLink url={r.provider.loginUrl} name={providerName} />
             </li>
           );

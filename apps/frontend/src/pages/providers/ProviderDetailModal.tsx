@@ -1,3 +1,4 @@
+import { TableBalances } from '@/components/TableMoney';
 import type { Provider } from '@infra/shared';
 import { useQueries } from '@tanstack/react-query';
 import { IconArrowMerge, IconExternalLink, IconLoader2, IconTrash } from '@tabler/icons-react';
@@ -186,15 +187,7 @@ function DetailBody({
             <p className="section-label">{t('providers.detail.infoTitle')}</p>
             <InfoRow
               label={t('providers.th.balance')}
-              value={
-                provider.balances.length > 0
-                  ? provider.balances.map((b) => (
-                      <span key={b.currency} className="block">
-                        {formatMoney(b.amount, b.currency)}
-                      </span>
-                    ))
-                  : '—'
-              }
+              value={<TableBalances balances={provider.balances} />}
             />
             <SpentRow provider={provider} />
             <InfoRow label={t('providers.account.title')} value={provider.accounts.length} />

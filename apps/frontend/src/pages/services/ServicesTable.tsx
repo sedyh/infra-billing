@@ -1,3 +1,4 @@
+import { useTableMoney, TableValue } from '@/components/TableMoney';
 import type { Project, Service } from '@infra/shared';
 import { IconCalendarPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +23,7 @@ import type { SortState } from '@/hooks/useTableSort';
 import { cn } from '@/lib/utils';
 import { projectFavicon, providerFavicon } from '@/utils/favicon';
 import { type AccountRef, accountDisplayName } from '@/utils/providerState';
-import { formatCost, formatDateShort, truncate } from '@/utils/format';
+import { formatDateShort, truncate } from '@/utils/format';
 import type { ServiceSortKey } from './servicesSort';
 import { ServiceSourceBadge } from './ServiceSourceBadge';
 import {
@@ -76,6 +77,7 @@ export function ServicesTable({
   selectedUuids,
   onSelectionChange,
 }: ServicesTableProps) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   const mainLabel = t('common.accountMain');
   const sortHead = (key: ServiceSortKey, label: string, className?: string) => (
@@ -225,7 +227,9 @@ export function ServicesTable({
                     />
                   </TableCell>
                   <TableCell>{serviceTypeLabel(s.type)}</TableCell>
-                  <TableCell className="text-right">{formatCost(s.cost, s.currency)}</TableCell>
+                  <TableCell className="text-right">
+                    <TableValue value={money.current(s.cost, s.currency, true)} />
+                  </TableCell>
                   <TableCell>{periodLabel(s.period)}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">

@@ -1,3 +1,4 @@
+import { useTableMoney, TableValue } from '@/components/TableMoney';
 import type { Payment, PaymentChargeGroup, Service } from '@infra/shared';
 import { IconChevronDown, IconChevronRight, IconPencil, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
@@ -29,7 +30,7 @@ import {
 } from '@/pages/services/ServiceTypeIcon';
 import { providerFavicon } from '@/utils/favicon';
 import { type AccountRef, accountDisplayName } from '@/utils/providerState';
-import { formatDateShort, formatMoney, truncate } from '@/utils/format';
+import { formatDateShort, truncate } from '@/utils/format';
 
 const SERVICE_NAME_MAX_LENGTH = 40;
 
@@ -129,6 +130,7 @@ function PaymentRow({
   onEdit,
   onDelete,
 }: RowProps & { p: Payment; nested?: boolean }) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   return (
     <TableRow className={cn(nested && 'bg-muted/40')}>
@@ -142,18 +144,18 @@ function PaymentRow({
       </TableCell>
       <TableCell className="text-right">
         {p.amountOverride === null ? (
-          formatMoney(p.amount, p.currency)
+          <TableValue value={money.payment(p)} />
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="inline-flex items-center gap-1">
                 <IconPencil className="size-3.5 text-ink-3" stroke={1.5} />
-                {formatMoney(p.amountOverride, p.currency)}
+                <TableValue value={money.payment(p)} />
               </span>
             </TooltipTrigger>
             <TooltipContent>
               {t('payments.amountRecorded', {
-                amount: formatMoney(p.amount, p.currency),
+                amount: money.payment(p, p.amount) ?? t('common.noExchangeRate'),
               })}
             </TooltipContent>
           </Tooltip>
@@ -203,6 +205,7 @@ function PaymentRow({
 
 // A month of daily charges of one service as one row; the chevron unfolds the charges themselves.
 function GroupRows({ group, ...rest }: RowProps & { group: PaymentChargeGroup }) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const Chevron = open ? IconChevronDown : IconChevronRight;
@@ -225,7 +228,9 @@ function GroupRows({ group, ...rest }: RowProps & { group: PaymentChargeGroup })
         <TableCell>
           <Badge variant="secondary">{t('payments.typeCharge')}</Badge>
         </TableCell>
-        <TableCell className="text-right">{formatMoney(group.amount, group.currency)}</TableCell>
+        <TableCell className="text-right">
+          <TableValue value={money.group(group)} />
+        </TableCell>
         <TableCell />
         <TableCell className="text-ink-2">
           {t('payments.groupCount', { count: group.count })}

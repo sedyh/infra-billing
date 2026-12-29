@@ -1,3 +1,4 @@
+import { useTableMoney, TableValue } from '@/components/TableMoney';
 import type { Service } from '@infra/shared';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
@@ -14,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatDateShort, formatMoney } from '@/utils/format';
+import { formatDateShort } from '@/utils/format';
 
 // Small pages: the modal must stay browsable even for services with hundreds of daily charges.
 const PAGE_SIZE = 5;
@@ -27,6 +28,7 @@ export function ServicePaymentsModal({
   service: Service | null;
   onClose: () => void;
 }) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   // Keep the last service: the parent nulls the prop immediately while the exit animation is
   // still running — without this the content visibly collapses to empty (it also keeps the query key stable).
@@ -87,7 +89,7 @@ export function ServicePaymentsModal({
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      {formatMoney(p.amount, p.currency)}
+                      <TableValue value={money.payment(p)} />
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <span className="text-sm break-words text-ink-2">

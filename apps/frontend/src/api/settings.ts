@@ -1,3 +1,4 @@
+import { invalidateCurrencyQueries } from './rates';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Settings, UpdateSettings } from '@infra/shared';
 import { api } from './client';
@@ -15,10 +16,15 @@ export function useUpdateSettings() {
   return useMutation({
     mutationFn: async (dto: UpdateSettings) =>
       (await api.patch<Settings>(API_PATH.SETTINGS, dto)).data,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['settings'] });
-      // Forecast series depends on tariff-backfill flags.
-      qc.invalidateQueries({ queryKey: ['analytics'] });
+    onSuccess: (settings, patch) => {
+      qc.setQueryData(['settings'], settings);
+      if (
+        patch.baseCurrency !== undefined ||
+        patch.rateSource !== undefined ||
+        patch.showTableAmountsInBaseCurrency !== undefined
+      )
+        invalidateCurrencyQueries(qc);
+      else qc.invalidateQueries({ queryKey: ['analytics'] });
     },
   });
 }

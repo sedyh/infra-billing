@@ -1,3 +1,4 @@
+import { useTableMoney, TableValue } from '@/components/TableMoney';
 import {
   type Provider,
   type ProviderAccount,
@@ -28,7 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { formatDate, formatMoney, fromNowPast } from '@/utils/format';
+import { formatDate, fromNowPast } from '@/utils/format';
 import { notifyError, notifySuccess } from '@/utils/notify';
 import { SYNC_STATE_GLYPH, accountDisplayName, accountSyncState } from '@/utils/providerState';
 import { syncLogLines } from '@/utils/syncLog';
@@ -92,6 +93,7 @@ interface AccountCardProps {
 }
 
 function AccountCard({ provider, account: a, focused, onSync, onEdit }: AccountCardProps) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   const activity = useSyncActivity();
   const update = useUpdateProviderAccount();
@@ -150,7 +152,9 @@ function AccountCard({ provider, account: a, focused, onSync, onEdit }: AccountC
           {t(`syncState.${state}`)}
         </span>
         {a.isPostpaid && <Badge variant="secondary">{t('providers.detail.postpaid')}</Badge>}
-        <span className="ml-auto">{formatMoney(a.balance, a.balanceCurrency)}</span>
+        <span className="ml-auto">
+          <TableValue value={money.current(a.balance, a.balanceCurrency)} />
+        </span>
       </header>
 
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2">

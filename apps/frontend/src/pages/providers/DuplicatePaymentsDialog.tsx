@@ -1,3 +1,4 @@
+import { useTableMoney, TableValue } from '@/components/TableMoney';
 import { DUPLICATE_PAYMENT_WINDOW_DAYS, type DuplicatePayment } from '@infra/shared';
 import { IconLoader2, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -14,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { formatDate, formatDateShort, formatMoney } from '@/utils/format';
+import { formatDate, formatDateShort } from '@/utils/format';
 import { notifyError, notifySuccess } from '@/utils/notify';
 
 interface DuplicatePaymentsDialogProps {
@@ -123,6 +124,7 @@ function DuplicateRow({
   ticked: boolean;
   onToggle: (ticked: boolean) => void;
 }) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   const typeLabel = t(manual.type === 'charge' ? 'payments.typeCharge' : 'payments.typeTopup');
   const importedLine = [
@@ -145,7 +147,9 @@ function DuplicateRow({
           <span className="truncate">
             {formatDateShort(manual.paymentDate)} · {manual.description || typeLabel}
           </span>
-          <span className="shrink-0">{formatMoney(manual.amount, manual.currency)}</span>
+          <span className="shrink-0">
+            <TableValue value={money.payment(manual, manual.amount)} />
+          </span>
         </span>
         <span className="block truncate text-[13px] text-ink-2" title={importedLine}>
           {importedLine}

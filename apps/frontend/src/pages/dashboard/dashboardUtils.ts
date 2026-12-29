@@ -1,7 +1,7 @@
 import type { AnalyticsSummary } from '@infra/shared';
 import type { TFunction } from 'i18next';
 import type { InkState } from '@/components/ink/InkGlyph';
-import { formatDateShort, formatMoney } from '@/utils/format';
+import { formatDateShort } from '@/utils/format';
 
 type Upcoming = AnalyticsSummary['upcomingBillings'][number];
 
@@ -89,7 +89,7 @@ export interface AttentionRow {
   /** Toned text: what is wrong (or, for a top-up, which charges it saves). */
   note: string;
   when: string;
-  amount: string;
+  amount: string | null;
 }
 
 /** The dashboard's problems by kind; each kind gets its own card. */
@@ -137,6 +137,7 @@ const providerOf = (r: ProviderFields): AttentionProvider => ({
 export function buildAttentionGroups(
   t: TFunction,
   { overdue, upcoming, runway, topUps }: AttentionInput,
+  money: (amount: string, currency: string | null) => string | null,
 ): AttentionGroups {
   const critical = upcoming.filter((b) => b.severity === 'critical').sort(byDaysUntil);
 
@@ -147,14 +148,14 @@ export function buildAttentionGroups(
     service: { uuid: b.serviceUuid, name: b.name },
     note: agoLabel(t, b.daysOverdue),
     when: formatDateShort(b.nextBillingAt),
-    amount: formatMoney(b.cost, b.currency),
+    amount: money(b.cost, b.currency),
   }));
 
   const uncovered = critical.map<AttentionRow>((b) => {
     const balance =
       b.accountBalance != null
         ? t('dashboard.attention.balance', {
-            amount: formatMoney(b.accountBalance, b.accountBalanceCurrency),
+            amount: money(b.accountBalance, b.accountBalanceCurrency) ?? t('common.noExchangeRate'),
           })
         : null;
     return {
@@ -165,7 +166,7 @@ export function buildAttentionGroups(
       // Critical always means "not covered" or "unknown", never a covered charge.
       note: [coverageLabel(t, b), balance].filter(Boolean).join(' · '),
       when: dayLabel(t, b.daysUntil),
-      amount: formatMoney(b.cost, b.currency),
+      amount: money(b.cost, b.currency),
     };
   });
 
@@ -189,7 +190,7 @@ export function buildAttentionGroups(
       service: null,
       note: saves.map((b) => b.name).join(', '),
       when: dayLabel(t, soonest.daysUntil),
-      amount: formatMoney(u.amount, u.currency),
+      amount: money(u.amount, u.currency),
     });
   }
 
@@ -199,8 +200,10 @@ export function buildAttentionGroups(
     provider: providerOf(r),
     service: null,
     note: runwayLabel(t, r),
-    when: t('dashboard.attention.perDay', { amount: formatMoney(r.burnPerDay, r.currency) }),
-    amount: formatMoney(r.balance, r.currency),
+    when: t('dashboard.attention.perDay', {
+      amount: money(r.burnPerDay, r.currency) ?? t('common.noExchangeRate'),
+    }),
+    amount: money(r.balance, r.currency),
   });
 
   return {

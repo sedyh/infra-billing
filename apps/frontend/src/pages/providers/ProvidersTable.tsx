@@ -1,15 +1,9 @@
+import { useTableMoney, TableValue, TableBalances } from '@/components/TableMoney';
 import type { Provider, ProviderAccount } from '@infra/shared';
 import { IconCornerDownRight, IconExternalLink, IconRefresh } from '@tabler/icons-react';
 import { useMutationState } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import {
-  Fragment,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-  useEffect,
-  useState,
-} from 'react';
+import { Fragment, type KeyboardEvent, type MouseEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SYNC_ALL_KEY, SYNC_KEY } from '@/api/providers';
 import { CardHeadRow } from '@/components/ink/CardHeadRow';
@@ -31,7 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { SortState } from '@/hooks/useTableSort';
 import { cn } from '@/lib/utils';
 import { providerFavicon } from '@/utils/favicon';
-import { formatDate, formatMoney, fromNowPast, truncate } from '@/utils/format';
+import { formatDate, fromNowPast, truncate } from '@/utils/format';
 import {
   type ProviderSyncState,
   SYNC_STATE_GLYPH,
@@ -186,15 +180,6 @@ function rowHandlers(open: () => void) {
 const ROW_CLASS =
   'cursor-pointer focus-visible:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
-function balanceLines(p: Provider): ReactNode {
-  if (p.balances.length === 0) return formatMoney(null);
-  return p.balances.map((b) => (
-    <span key={b.currency} className="block">
-      {formatMoney(b.amount, b.currency)}
-    </span>
-  ));
-}
-
 /** The newest successful sync over the accounts. */
 function newestSync(accounts: ProviderAccount[]): string | null {
   let newest: string | null = null;
@@ -217,6 +202,7 @@ export function ProvidersTable({
   onSyncProvider,
   onSyncAccount,
 }: ProvidersTableProps) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   const syncStart = useSyncStarts();
   const mainLabel = t('common.accountMain');
@@ -311,7 +297,9 @@ export function ProvidersTable({
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">{balanceLines(p)}</TableCell>
+                    <TableCell className="text-right">
+                      <TableBalances balances={p.balances} />
+                    </TableCell>
                     <TableCell className="text-right">{p.servicesCount}</TableCell>
                     <TableCell className="text-right">{p.paymentsCount}</TableCell>
                     <TableCell>
@@ -368,7 +356,7 @@ export function ProvidersTable({
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            {formatMoney(a.balance, a.balanceCurrency)}
+                            <TableValue value={money.current(a.balance, a.balanceCurrency)} />
                           </TableCell>
                           <TableCell className="text-right">{a.servicesCount}</TableCell>
                           <TableCell className="text-right">{a.paymentsCount}</TableCell>

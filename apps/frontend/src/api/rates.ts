@@ -1,7 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateRate, Rate, RateBackfill } from '@infra/shared';
 import { api } from './client';
 import { API_PATH } from '@infra/shared';
+
+export function invalidateCurrencyQueries(qc: QueryClient) {
+  for (const key of ['rates', 'analytics', 'payments', 'duplicate-payments']) {
+    qc.invalidateQueries({ queryKey: [key] });
+  }
+}
 
 export function useRates() {
   return useQuery({
@@ -14,7 +20,7 @@ export function useAddRate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (dto: CreateRate) => (await api.post<Rate>(API_PATH.RATES.ROOT, dto)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['rates'] }),
+    onSuccess: () => invalidateCurrencyQueries(qc),
   });
 }
 
@@ -22,10 +28,7 @@ export function useRefreshRates() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => (await api.post<{ updated: number }>(API_PATH.RATES.REFRESH)).data,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['rates'] });
-      qc.invalidateQueries({ queryKey: ['analytics'] });
-    },
+    onSuccess: () => invalidateCurrencyQueries(qc),
   });
 }
 
@@ -34,9 +37,6 @@ export function useBackfillRates() {
   return useMutation({
     mutationFn: async () => (await api.post<RateBackfill>(API_PATH.RATES.BACKFILL)).data,
     // Past spend is derived from this archive, so analytics must be refetched.
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['rates'] });
-      qc.invalidateQueries({ queryKey: ['analytics'] });
-    },
+    onSuccess: () => invalidateCurrencyQueries(qc),
   });
 }

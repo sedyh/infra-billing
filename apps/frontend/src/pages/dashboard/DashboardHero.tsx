@@ -1,3 +1,4 @@
+import { useTableMoney, TableValue } from '@/components/TableMoney';
 import type { AnalyticsSummary } from '@infra/shared';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +29,7 @@ export function DashboardHero({
   attentionCount,
   attentionState,
 }: DashboardHeroProps) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   const upcoming = [...(summary?.upcomingBillings ?? [])].sort(byDaysUntil);
   const shown = upcoming.slice(0, NEXT_CHARGES);
@@ -35,9 +37,11 @@ export function DashboardHero({
     ? t('dashboard.hero.noAlerts')
     : t('dashboard.hero.allCovered');
   const shownCosts = shown.map((b) => roundMoney(b.costBase));
-  // Rows show what will actually be charged, in the service's own currency; the total can only
-  // add them up in the base currency, so it is marked approximate when a row had to be converted.
   const converted = shown.some((b) => b.currency !== base);
+  const shownTotal =
+    money.base === null
+      ? formatMoney(sumMoney(shownCosts), base)
+      : money.total(shown.map(({ cost, currency }) => ({ amount: cost, currency })));
   const monthly = summary?.monthlyTotal ?? '0';
 
   const kpis = [
@@ -88,11 +92,17 @@ export function DashboardHero({
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 className="text-[15px] font-medium">{t('dashboard.hero.nextCharges')}</h2>
             {shown.length > 0 && (
-              <p className="text-xs text-ink-2">
+              <p
+                className="text-xs text-ink-2"
+                title={shownTotal === null ? t('common.noExchangeRate') : undefined}
+              >
                 {t('dashboard.hero.chargesMeta', {
                   shown: shown.length,
                   total: upcoming.length,
-                  amount: `${converted ? '≈ ' : ''}${formatMoney(sumMoney(shownCosts), base)}`,
+                  amount:
+                    shownTotal && shownTotal !== '—' && converted
+                      ? `≈ ${shownTotal}`
+                      : (shownTotal ?? '—'),
                 })}
               </p>
             )}
@@ -105,9 +115,11 @@ export function DashboardHero({
                   title={t('dashboard.hero.chargeTitle', {
                     provider: withAccount(b.providerName, b.accountLabel, t('common.accountMain')),
                     cost:
-                      b.currency === base
-                        ? formatMoney(b.cost, b.currency)
-                        : `≈ ${formatMoney(shownCosts[i], base)}`,
+                      money.base !== null
+                        ? (money.current(b.cost, b.currency) ?? t('common.noExchangeRate'))
+                        : b.currency === base
+                          ? formatMoney(b.cost, b.currency)
+                          : `≈ ${formatMoney(shownCosts[i], base)}`,
                   })}
                   className="flex items-center justify-between gap-3 text-sm"
                 >
@@ -118,7 +130,9 @@ export function DashboardHero({
                     <InkGlyph state={upcomingState(b)} label={coverageLabel(t, b)} />
                     <span className="truncate">{b.name}</span>
                   </div>
-                  <span className="shrink-0">{formatMoney(b.cost, b.currency)}</span>
+                  <span className="shrink-0">
+                    <TableValue value={money.current(b.cost, b.currency)} />
+                  </span>
                 </li>
               ))}
             </ul>

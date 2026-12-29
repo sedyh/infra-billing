@@ -1,3 +1,4 @@
+import { useTableMoney, TableValue } from '@/components/TableMoney';
 import type { AnalyticsSummary } from '@infra/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -14,7 +15,7 @@ import {
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { providerFavicon } from '@/utils/favicon';
-import { formatDateShort, formatMoney } from '@/utils/format';
+import { formatDateShort } from '@/utils/format';
 import { CardHeadRow } from '@/components/ink/CardHeadRow';
 import {
   accountLink,
@@ -36,6 +37,7 @@ function coverageTone(b: Upcoming): string {
 }
 
 export function UpcomingTable({ upcoming }: { upcoming: AnalyticsSummary['upcomingBillings'] }) {
+  const money = useTableMoney();
   const { t } = useTranslation();
   if (upcoming.length === 0) return null;
   const rows = [...upcoming].sort(byDaysUntil);
@@ -99,7 +101,9 @@ export function UpcomingTable({ upcoming }: { upcoming: AnalyticsSummary['upcomi
                 </TableCell>
                 <TableCell className="text-[13px] text-ink-2">{dayLabel(t, b.daysUntil)}</TableCell>
                 <TableCell className={cn('text-[13px]', coverageTone(b))}>{coverage}</TableCell>
-                <TableCell className="pr-6 text-right">{formatMoney(b.cost, b.currency)}</TableCell>
+                <TableCell className="pr-6 text-right">
+                  <TableValue value={money.current(b.cost, b.currency)} />
+                </TableCell>
               </TableRow>
             );
           })}

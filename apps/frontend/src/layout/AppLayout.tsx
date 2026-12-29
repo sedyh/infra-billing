@@ -1,3 +1,4 @@
+import { TableMoneyProvider } from '@/components/TableMoney';
 import { IconSearch } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -147,7 +148,9 @@ export function AppLayout() {
                 : 'flex-1 px-4 pt-2 pb-8 sm:px-8'
             }
           >
-            <Outlet />
+            <TableMoneyProvider>
+              <Outlet />
+            </TableMoneyProvider>
           </div>
         </SidebarInset>
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />

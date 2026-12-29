@@ -1,3 +1,4 @@
+import { useTableMoney } from '@/components/TableMoney';
 import type { AnalyticsSummary } from '@infra/shared';
 import { IconRefresh, IconServer2 } from '@tabler/icons-react';
 import { useMemo } from 'react';
@@ -84,6 +85,7 @@ const PREVIEW_RUNWAY: AnalyticsSummary['balanceRunway'] = [
 ];
 
 export function DashboardPage() {
+  const money = useTableMoney();
   const { t } = useTranslation();
   const [params] = useSearchParams();
   const { data: summary, isLoading } = useSummary();
@@ -102,12 +104,16 @@ export function DashboardPage() {
     return PREVIEW_RUNWAY;
   }, [summary?.balanceRunway, params]);
 
-  const attention = buildAttentionGroups(t, {
-    overdue: summary?.overdueBillings ?? [],
-    upcoming: summary?.upcomingBillings ?? [],
-    runway,
-    topUps: summary?.balanceTopUps ?? [],
-  });
+  const attention = buildAttentionGroups(
+    t,
+    {
+      overdue: summary?.overdueBillings ?? [],
+      upcoming: summary?.upcomingBillings ?? [],
+      runway,
+      topUps: summary?.balanceTopUps ?? [],
+    },
+    money.current,
+  );
   // Charges the balance won't cover but that are not critical yet (warning severity) stay out of
   // the attention table, yet the hero must not call them "covered".
   const uncovered = (summary?.upcomingBillings ?? []).filter(

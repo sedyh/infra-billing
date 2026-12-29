@@ -1,3 +1,4 @@
+import { TableBalances } from '@/components/TableMoney';
 import type { AnalyticsSummary, Provider } from '@infra/shared';
 import { IconChevronLeft, IconChevronRight, IconExternalLink } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -93,12 +94,7 @@ export function ByProviderCard({ providerRows, base, providerOf }: ByProviderCar
                 <TableCell
                   className={cn('pr-6 text-right', p.balances.length === 0 && 'text-ink-2')}
                 >
-                  {/* Accounts may hold different currencies: one line per currency. */}
-                  {p.balances.length === 0
-                    ? formatMoney(null)
-                    : p.balances.map((b) => (
-                        <div key={b.currency}>{formatMoney(b.amount, b.currency)}</div>
-                      ))}
+                  <TableBalances balances={p.balances} />
                 </TableCell>
               </TableRow>
             );
