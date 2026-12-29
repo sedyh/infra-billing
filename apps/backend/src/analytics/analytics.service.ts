@@ -86,7 +86,7 @@ export class AnalyticsService {
       this.accountsRepo.listAll(),
       this.projectsRepo.listAll(),
       this.servicesRepo.listActive(),
-      this.paymentsRepo.listAll(),
+      this.paymentsRepo.listForAnalytics(),
     ]);
     // Balance, coverage, runway and top-ups are per account: each account at a hoster has its own
     // balance and ledger. Spend and monthly cost still roll up per provider.
@@ -517,8 +517,8 @@ export class AnalyticsService {
     const needBackdate = needTariffs && respectCreatedAt && backdateFromPayments;
     const [payments, topupAccountUuids, activeServices, earliestPayments] = await Promise.all([
       force
-        ? Promise.resolve([] as Awaited<ReturnType<PaymentsRepository['listSince']>>)
-        : this.paymentsRepo.listSince(windowStart.toDate()),
+        ? Promise.resolve([] as Awaited<ReturnType<PaymentsRepository['listForAnalytics']>>)
+        : this.paymentsRepo.listForAnalytics(windowStart.toDate()),
       force ? Promise.resolve([] as string[]) : this.paymentsRepo.accountUuidsWithTopups(),
       this.servicesRepo.listActive(),
       needBackdate
@@ -643,6 +643,15 @@ export class AnalyticsService {
       this.snapshotsRepo.listForAccount(accountUuid, start),
       this.snapshotsRepo.lastBefore(accountUuid, start),
     ]);
+    // The fallback spans the anchor through the latest snapshot. Unlike the actual balance
+    // runway, this chart must not bring excluded charges back as estimated spending.
+    let useSnapshots = !account.isPostpaid;
+    if (useSnapshots && account.provider.kind === 'openrouter') {
+      const firstSnapshot = anchor?.capturedAt ?? start;
+      const from = new Date(firstSnapshot);
+      from.setUTCHours(0, 0, 0, 0); // Model charges are recorded at UTC midnight.
+      useSnapshots = !(await this.paymentsRepo.hasExcludedChargesSince(accountUuid, from));
+    }
     const result = accountSpend({
       charges: charges.map((c) => ({
         amount: new Decimal(c.amount.toString()),
@@ -656,7 +665,7 @@ export class AnalyticsService {
         capturedAt: s.capturedAt,
       })),
       balanceCurrency: account.balanceCurrency,
-      useSnapshots: !account.isPostpaid,
+      useSnapshots,
       days: SPEND_DAYS,
       now,
     });

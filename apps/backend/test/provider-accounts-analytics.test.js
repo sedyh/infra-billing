@@ -92,7 +92,7 @@ function build({ active = services, ledger = payments, snapshots = [] } = {}) {
     { listAll: async () => accounts },
     { listAll: async () => [] },
     { listActive: async () => active },
-    { listAll: async () => ledger },
+    { listForAnalytics: async () => ledger },
     { listSince: async () => snapshots },
     {},
     currency,

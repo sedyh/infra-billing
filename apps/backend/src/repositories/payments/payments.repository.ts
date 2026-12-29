@@ -24,6 +24,19 @@ function paymentWhere(filters: PaymentFilters): Prisma.PaymentWhereInput {
   return where;
 }
 
+// Only imported charges linked to a model the owner switched off are excluded.
+// Auto-archived models, manual payments and the unfiltered ledger retain their history.
+const excludedCharge = {
+  type: 'charge',
+  externalId: { not: null },
+  account: { provider: { kind: 'openrouter' } },
+  service: { is: { type: 'llm', isActive: false, activeOverridden: true } },
+} satisfies Prisma.PaymentWhereInput;
+
+const spendWhere = {
+  OR: [{ serviceUuid: null }, { NOT: excludedCharge }],
+} satisfies Prisma.PaymentWhereInput;
+
 /** Fields refreshed on every re-import of an external payment record. */
 interface ExternalPaymentData {
   amount: string;
@@ -38,13 +51,11 @@ interface ExternalPaymentData {
 export class PaymentsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listAll() {
-    return this.prisma.payment.findMany();
-  }
-
-  /** All payments since `from` (any type); the caller decides which count as spend. */
-  listSince(from: Date) {
-    return this.prisma.payment.findMany({ where: { paymentDate: { gte: from } } });
+  /** Spend candidates. The caller applies the per-account top-up rule. */
+  listForAnalytics(from?: Date) {
+    return this.prisma.payment.findMany({
+      where: { ...spendWhere, ...(from && { paymentDate: { gte: from } }) },
+    });
   }
 
   /**
@@ -65,15 +76,24 @@ export class PaymentsRepository {
   /** The account's `charge` rows dated in [from, to). */
   chargesForAccount(accountUuid: string, from: Date, to: Date) {
     return this.prisma.payment.findMany({
-      where: { accountUuid, type: 'charge', paymentDate: { gte: from, lt: to } },
+      where: { ...spendWhere, accountUuid, type: 'charge', paymentDate: { gte: from, lt: to } },
       select: { amount: true, currency: true, paymentDate: true },
     });
+  }
+
+  /** A shared balance drop cannot be attributed to the remaining models. */
+  async hasExcludedChargesSince(accountUuid: string, from: Date): Promise<boolean> {
+    const row = await this.prisma.payment.findFirst({
+      where: { ...excludedCharge, accountUuid, paymentDate: { gte: from } },
+      select: { uuid: true },
+    });
+    return row !== null;
   }
 
   /** Date of the account's first `charge` ever, or null when it has none. */
   async firstChargeAt(accountUuid: string): Promise<Date | null> {
     const row = await this.prisma.payment.findFirst({
-      where: { accountUuid, type: 'charge' },
+      where: { ...spendWhere, accountUuid, type: 'charge' },
       orderBy: { paymentDate: 'asc' },
       select: { paymentDate: true },
     });
@@ -84,6 +104,7 @@ export class PaymentsRepository {
   async earliestPaymentDateByAccount(): Promise<Map<string, Date>> {
     const rows = await this.prisma.payment.groupBy({
       by: ['accountUuid'],
+      where: spendWhere,
       _min: { paymentDate: true },
     });
     const map = new Map<string, Date>();
