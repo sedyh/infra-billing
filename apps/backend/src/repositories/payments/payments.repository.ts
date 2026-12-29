@@ -12,6 +12,12 @@ export interface PaymentFilters {
   to?: Date;
 }
 
+// Break date ties consistently across pages and within expanded charge groups.
+const paymentListOrder: Prisma.PaymentOrderByWithRelationInput[] = [
+  { paymentDate: 'desc' },
+  { uuid: 'desc' },
+];
+
 function paymentWhere(filters: PaymentFilters): Prisma.PaymentWhereInput {
   const where: Prisma.PaymentWhereInput = {};
   if (filters.providerUuid) where.providerUuid = filters.providerUuid;
@@ -118,7 +124,7 @@ export class PaymentsRepository {
   listFiltered(filters: PaymentFilters) {
     return this.prisma.payment.findMany({
       where: paymentWhere(filters),
-      orderBy: { paymentDate: 'desc' },
+      orderBy: paymentListOrder,
     });
   }
 
@@ -131,7 +137,7 @@ export class PaymentsRepository {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.payment.findMany({
         where,
-        orderBy: { paymentDate: 'desc' },
+        orderBy: paymentListOrder,
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
