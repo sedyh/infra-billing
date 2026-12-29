@@ -128,3 +128,30 @@ test('currency changes invalidate payments and duplicates alongside quotes and a
   invalidateCurrencyQueries({ invalidateQueries: ({ queryKey }) => keys.push(queryKey) });
   assert.deepEqual(keys, [['rates'], ['analytics'], ['payments'], ['duplicate-payments']]);
 });
+
+test('native upcoming rows keep their price but never reuse an unconverted estimate', () => {
+  const hero = h(DashboardHero, {
+    summary: {
+      upcomingBillings: [
+        { serviceUuid: 'a', currency: 'RUB', cost: '6', costBase: '6', daysUntil: 1 },
+        { serviceUuid: 'b', currency: 'EUR', cost: '1', costBase: '1', daysUntil: 2 },
+      ],
+    },
+    base: 'EUR',
+    attentionCount: 0,
+    attentionState: 'ok',
+  });
+  const waiting = render(hero, native);
+  assert.match(waiting, /6,00 RUB/);
+  assert.doesNotMatch(waiting, missing);
+  assert.doesNotMatch(waiting, /[67],00 EUR|≈ —/);
+  const unavailable = render(hero, native, []);
+  assert.match(unavailable, /6,00 RUB/);
+  assert.match(unavailable, missing);
+  assert.doesNotMatch(unavailable, /[67],00 EUR|≈ —/);
+  const ready = render(hero, native, rates);
+  assert.match(ready, /title="[^"]*≈ 1,50 EUR"/);
+  assert.match(ready, /≈ 2,50 EUR/);
+  assert.match(ready, /6,00 RUB/);
+  assert.doesNotMatch(ready.replace(/title="[^"]*"/g, ''), /1,50 EUR|[67],00 EUR/);
+});

@@ -4,14 +4,19 @@ import { useRates } from '@/api/rates';
 import { useSettings } from '@/api/settings';
 import { tableMoney } from '@/utils/tableMoney';
 
-const Context = createContext(tableMoney(undefined));
+const pending = tableMoney(undefined);
+const Context = createContext({ ...pending, estimate: pending });
 export const useTableMoney = () => useContext(Context);
 
 export function TableMoneyProvider({ children }: { children: ReactNode }) {
   const { data: settings } = useSettings();
   const { data: rates, isPending } = useRates();
-  const base = settings?.showTableAmountsInBaseCurrency === false ? null : settings?.baseCurrency;
-  const money = useMemo(() => tableMoney(base, rates, isPending), [base, rates, isPending]);
+  const base = settings?.baseCurrency;
+  const native = settings?.showTableAmountsInBaseCurrency === false;
+  const money = useMemo(() => {
+    const estimate = tableMoney(base, rates, isPending);
+    return { ...(native ? tableMoney(null) : estimate), estimate };
+  }, [base, native, rates, isPending]);
   return <Context.Provider value={money}>{children}</Context.Provider>;
 }
 

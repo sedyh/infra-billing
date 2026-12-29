@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { InkGlyph, type InkState } from '@/components/ink/InkGlyph';
 import { Card } from '@/components/ui/card';
 import { formatMoney, formatMoneyRound } from '@/utils/format';
-import { roundMoney, sumMoney } from '@/utils/money';
 import {
   byDaysUntil,
   coverageLabel,
@@ -36,12 +35,18 @@ export function DashboardHero({
   const clearLabel = upcoming.some(isManualCoverage)
     ? t('dashboard.hero.noAlerts')
     : t('dashboard.hero.allCovered');
-  const shownCosts = shown.map((b) => roundMoney(b.costBase));
-  const converted = shown.some((b) => b.currency !== base);
-  const shownTotal =
-    money.base === null
-      ? formatMoney(sumMoney(shownCosts), base)
-      : money.total(shown.map(({ cost, currency }) => ({ amount: cost, currency })));
+  const { estimate } = money;
+  const converted = shown.some((b) => b.currency !== estimate.base);
+  const shownTotal = estimate.total(
+    shown.map(({ cost, currency }) => ({ amount: cost, currency })),
+  );
+  const chargeTitleCost = (cost: string, currency: string) => {
+    const value = estimate.current(cost, currency);
+    if (value === null) return t('common.noExchangeRate');
+    return money.base === null && currency !== estimate.base && value !== '—'
+      ? `≈ ${value}`
+      : value;
+  };
   const monthly = summary?.monthlyTotal ?? '0';
 
   const kpis = [
@@ -109,17 +114,12 @@ export function DashboardHero({
           </div>
           {shown.length > 0 ? (
             <ul className="flex flex-col gap-3">
-              {shown.map((b, i) => (
+              {shown.map((b) => (
                 <li
                   key={b.serviceUuid}
                   title={t('dashboard.hero.chargeTitle', {
                     provider: withAccount(b.providerName, b.accountLabel, t('common.accountMain')),
-                    cost:
-                      money.base !== null
-                        ? (money.current(b.cost, b.currency) ?? t('common.noExchangeRate'))
-                        : b.currency === base
-                          ? formatMoney(b.cost, b.currency)
-                          : `≈ ${formatMoney(shownCosts[i], base)}`,
+                    cost: chargeTitleCost(b.cost, b.currency),
                   })}
                   className="flex items-center justify-between gap-3 text-sm"
                 >
