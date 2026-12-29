@@ -8,6 +8,7 @@ const { OpenRouterConnector } = require('../dist/connectors/openrouter/openroute
 const {
   OPENROUTER_CURRENCY,
   formatOpenRouterModelName,
+  mapOpenRouterActivityPayments,
   openRouterModelExternalId,
   openRouterVendorFromModel,
   stripOpenRouterVendorPrefix,
@@ -196,6 +197,73 @@ test('fetchPayments: one charge per model-day, zero usage skipped', async () => 
   assert.equal(
     pays.some((p) => p.type === 'topup'),
     false,
+  );
+});
+
+test('provider splits are summed before rounding and reimported under the same model-day key', async () => {
+  const { SyncService } = require('../dist/sync/sync.service.js');
+  const first = { date: '2026-03-01', model: 'example/alpha', provider_name: 'A', usage: 0.003 };
+  const rows = [
+    first,
+    { ...first, model: 'example/beta', usage: 0.12 },
+    { ...first, date: '2026-03-02', usage: 0.23 },
+    { ...first, provider_name: 'B', usage: 0.004 },
+  ];
+  const names = new Map([[first.model, 'Example: Alpha']]);
+  const charges = mapOpenRouterActivityPayments(rows, names);
+  assert.deepEqual(
+    charges.map((p) => [p.externalId, p.amount.toString()]),
+    [
+      ['or:2026-03-01:example/alpha', '0.007'],
+      ['or:2026-03-01:example/beta', '0.12'],
+      ['or:2026-03-02:example/alpha', '0.23'],
+    ],
+  );
+  assert.equal(charges[0].description, 'Alpha');
+  assert.equal(charges[0].date.toISOString(), '2026-03-01T00:00:00.000Z');
+  assert.equal(
+    mapOpenRouterActivityPayments(rows, names, { useCatalogNames: false })[0].description,
+    'alpha',
+  );
+
+  const ledger = new Map();
+  const sync = Object.assign(Object.create(SyncService.prototype), {
+    services: {
+      listExternalIds: async () => [
+        { uuid: 'alpha', externalId: 'openrouter:model:example/alpha' },
+      ],
+    },
+    payments: { upsertExternal: async (_account, _provider, id, data) => ledger.set(id, data) },
+  });
+  const owner = { accountUuid: 'account', providerUuid: 'provider' };
+  await sync.upsertPayments(owner, charges, 'openrouter');
+  const original = new Map(ledger);
+  const reversed = mapOpenRouterActivityPayments([...rows].reverse(), names);
+  await sync.upsertPayments(owner, reversed, 'openrouter');
+  assert.deepEqual(ledger, original);
+  assert.equal(ledger.size, 3);
+  const entry = ledger.get(charges[0].externalId);
+  assert.equal(entry.amount, '0.01');
+  assert.equal(entry.serviceUuid, 'alpha');
+  assert.equal(entry.type, 'charge');
+  assert.equal(entry.currency, 'USD');
+});
+
+test('invalid rows and nonpositive usage do not change a daily charge', () => {
+  const row = { model: 'example/alpha', date: '2026-03-01', usage: 1 };
+  const charges = mapOpenRouterActivityPayments([
+    row,
+    { ...row, model: ' ' },
+    { ...row, date: '' },
+    { ...row, date: 'invalid' },
+    { ...row, usage: '0.012345678901234567' },
+    ...[null, 0, -1, NaN, Infinity, 'invalid', '', 'NaN', 'Infinity', '-1', '0', [1]].map(
+      (usage) => ({ ...row, usage }),
+    ),
+  ]);
+  assert.deepEqual(
+    charges.map((p) => p.amount.toString()),
+    ['1.012345678901234567'],
   );
 });
 

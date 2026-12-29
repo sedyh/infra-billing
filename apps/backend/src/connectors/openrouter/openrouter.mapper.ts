@@ -114,22 +114,37 @@ export function mapOpenRouterActivityPayments(
   namesById: Map<string, string> = new Map(),
   opts: OpenRouterNameOptions = { useCatalogNames: true },
 ): PaymentData[] {
-  const out: PaymentData[] = [];
+  // Activity splits a model-day by provider. Sync upserts by externalId, so sum before rounding.
+  const charges = new Map<string, PaymentData>();
   for (const row of rows) {
     const model = (row.model || '').trim();
     const day = (row.date ?? '').slice(0, 10);
-    if (!model || !day || row.usage == null) continue;
-    const amount = new Decimal(String(row.usage));
-    if (amount.lte(0)) continue;
-    out.push({
-      externalId: `or:${day}:${model}`,
+    if (!model || !day || (typeof row.usage !== 'number' && typeof row.usage !== 'string'))
+      continue;
+    let amount: Decimal;
+    try {
+      amount = new Decimal(String(row.usage));
+    } catch {
+      continue;
+    }
+    if (!amount.isFinite() || amount.lte(0)) continue;
+    const externalId = `or:${day}:${model}`;
+    const existing = charges.get(externalId);
+    if (existing) {
+      existing.amount = existing.amount.add(amount);
+      continue;
+    }
+    const date = new Date(`${day}T00:00:00Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) continue;
+    charges.set(externalId, {
+      externalId,
       type: 'charge',
       amount,
       currency: OPENROUTER_CURRENCY,
-      date: new Date(`${day}T00:00:00Z`),
+      date,
       description: formatOpenRouterModelName(model, namesById, opts),
       serviceExternalId: openRouterModelExternalId(model),
     });
   }
-  return out;
+  return [...charges.values()];
 }
